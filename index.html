@@ -1,118 +1,239 @@
-<!DOCTYPE html>
-<title>Julia set interactive visualization : WebGL</title>
+<!doctype html>
+<html lang="en">
+<head>
 <meta charset="UTF-8">
-<meta name='viewport' content='width=device-width, initial-scale=1'>
-<meta name='description' content='Online and interactive Julia set visualization by WebGL.'>
-<!-- <script src='https://cdn.jsdelivr.net/npm/vue/dist/vue.js'></script> -->
-<script src='vue.min.js'></script>
-<script src='three.min.js'></script>
-<!-- Global site tag (gtag.js) - Google Analytics -->
-<script async src="https://www.googletagmanager.com/gtag/js?id=G-E9ZG1KHTVT"></script>
-<script src='/scripts/google.js'></script>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<link rel="icon" type="image/svg+xml" href="favicon.svg">
+
+<title>Julia Set – Interactive Fractal Visualization in WebGL</title>
+<meta name="description" content="Explore Julia sets in your browser. Move the mouse to change the parameter c and see the fractal change in real time, zoom in, choose the colors and save the picture.">
+<meta name="author" content="monman53">
+<link rel="canonical" href="https://monman53.github.io/juliaset/">
+
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Julia Set">
+<meta property="og:title" content="Julia Set – Interactive Fractal Visualization in WebGL">
+<meta property="og:description" content="Explore Julia sets in your browser. Move the mouse to change the parameter c and see the fractal change in real time, zoom in, choose the colors and save the picture.">
+<meta property="og:url" content="https://monman53.github.io/juliaset/">
+<meta property="og:image" content="https://monman53.github.io/juliaset/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Julia set with spirals in blue, white and orange">
+<meta name="twitter:card" content="summary_large_image">
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "WebApplication",
+  "name": "Julia Set",
+  "url": "https://monman53.github.io/juliaset/",
+  "image": "https://monman53.github.io/juliaset/og.png",
+  "description": "Explore Julia sets in your browser. Move the mouse to change the parameter c and see the fractal change in real time, zoom in, choose the colors and save the picture.",
+  "applicationCategory": "EducationalApplication",
+  "operatingSystem": "Any",
+  "browserRequirements": "Requires JavaScript and WebGL",
+  "isAccessibleForFree": true,
+  "offers": {
+    "@type": "Offer",
+    "price": "0",
+    "priceCurrency": "USD"
+  },
+  "author": {
+    "@type": "Person",
+    "name": "monman53",
+    "url": "https://github.com/monman53"
+  },
+  "license": "https://opensource.org/license/mit",
+  "keywords": "Julia set, fractal, complex dynamics, quadratic polynomial, WebGL, interactive visualization"
+}
+</script>
+
+<script src="vue.min.js"></script>
+<script src="three.min.js"></script>
+
+<!-- Google Analytics (production host only) -->
+<script>
+  if (location.hostname === 'monman53.github.io') {
+    var gaScript = document.createElement('script');
+    gaScript.async = true;
+    gaScript.src = 'https://www.googletagmanager.com/gtag/js?id=G-E9ZG1KHTVT';
+    document.head.appendChild(gaScript);
+    window.dataLayer = window.dataLayer || [];
+    function gtag(){dataLayer.push(arguments);}
+    gtag('js', new Date());
+    gtag('config', 'G-E9ZG1KHTVT');
+  }
+</script>
+
 <style>
-    #stage {
-        position: relative;
-    }
+/* Same look as Geometric Sculpture Designer. Neutral greys only (R = G = B) */
+:root {
+  color-scheme: light dark;
+  --bg: #fff;
+  --fg: #111;
+  --muted: #666;
+  --line: #ddd;
+  font: 13px/1.4 system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --bg: #1a1a1a; --fg: #eee; --muted: #999; --line: #3a3a3a; }
+}
+* { box-sizing: border-box; margin: 0; }
+html, body, #app { height: 100%; }
+body { color: var(--fg); background: var(--bg); overflow: hidden; }
+#app { display: flex; flex-direction: column; }
+[v-cloak] { visibility: hidden; }
+button, input[type='text'] {
+  font: inherit; color: var(--fg); background: var(--bg);
+  border: 1px solid var(--line); border-radius: 3px; padding: 2px 8px;
+}
+button { cursor: pointer; white-space: nowrap; }
+button:hover { border-color: var(--muted); }
+input { accent-color: var(--fg); }
+input[type='range'] { width: 110px; }
+input[type='color'] { width: 28px; height: 24px; padding: 0; border: 1px solid var(--line); background: none; }
+input[type='text'] { width: 76px; padding: 2px 4px; }
+a { color: inherit; }
 
-    #canvas-container {
-        position: absolute;
-        z-index: 1;
-    }
+/* The buttons are always in sight; where the sliders do not fit, they scroll sideways */
+header {
+  display: flex; flex: none; align-items: center; gap: 12px;
+  padding: 8px 12px; border-bottom: 1px solid var(--line);
+}
+.sliders { display: flex; flex: 1; min-width: 0; gap: 16px; overflow-x: auto; scrollbar-width: none; }
+.sliders * { flex-shrink: 0; }
+label { display: flex; align-items: center; gap: 6px; }
+label, output { color: var(--muted); }
+output { min-width: 30px; font-variant-numeric: tabular-nums; }
+.group { display: flex; gap: 6px; }
+.github { display: flex; color: var(--muted); }
+.github:hover { color: var(--fg); }
 
-    #ui {
-        position: absolute;
-        z-index: 2;
-        user-select: none;
-        top: 0;
-        left: 0;
-        color: white;
-        padding: 1rem;
-        background-color: #0008
-    }
+main { flex: 1; min-height: 0; position: relative; overflow: hidden; }
+canvas { display: block; cursor: crosshair; touch-action: none; }
+/* Lies on the picture, so it needs its own background */
+.hint {
+  position: absolute; bottom: 12px; left: 12px; max-width: calc(100% - 24px); padding: 2px 8px;
+  color: var(--muted); background: var(--bg); border: 1px solid var(--line); border-radius: 3px;
+  pointer-events: none; user-select: none; font-variant-numeric: tabular-nums;
+}
+.hint b { color: var(--fg); font-weight: normal; }
 
-    #canvas {
-        width: 100%;
-    }
+#colors-menu {
+  position: fixed; inset: auto; margin: 0; padding: 8px 12px; color: var(--fg); background: var(--bg);
+  border: 1px solid var(--line); border-radius: 3px;
+}
+.stop { display: flex; align-items: center; gap: 6px; padding: 3px 0; }
+
+dialog { margin: auto; padding: 0; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 3px; }
+dialog::backdrop { background: rgb(0 0 0 / 0.4); }
+.sheet { display: grid; gap: 12px; padding: 12px; width: min(420px, 90vw); }
+section { display: grid; gap: 8px; }
+section + section { border-top: 1px solid var(--line); padding-top: 12px; }
+h1, h2 { font-size: inherit; }
+dialog p, dialog dd { color: var(--muted); }
+dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 16px; }
+nav { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.close { margin-left: auto; }
+
+@media (max-width: 1450px) {
+  .sliders { gap: 10px; }
+  .sliders input { width: 64px; }
+}
+@media (max-width: 700px) {
+  header { flex-wrap: wrap; gap: 8px; }
+  .sliders { order: 1; flex: 0 0 100%; gap: 16px; }
+  .sliders input { width: 110px; }
+  .github { margin-left: auto; }
+}
 </style>
+</head>
 
-<div id='app'>
-    <div id="stage">
-        <div id="canvas-conainer">
-            <canvas id='canvas' v-on:touchmove='touchMove' v-on:mousemove='mouseMove' v-on:mousedown='mouseDown'></canvas>
-        </div>
-        <div id="ui">
-            <input type='range' v-model='uniforms.range.value.x' min='0.1' max='4' step='0.1'>
-            rx {{uniforms.range.value.x}}<br>
-            <input type='range' v-model='uniforms.range.value.y' min='0.1' max='4' step='0.1'>
-            ry {{uniforms.range.value.y}}<br>
-            <input type='range' v-model='uniforms.mouseRange.value' min='0.1' max='2' step='0.1'>
-            mouseRange {{uniforms.mouseRange.value}}<br>
-            <input type='range' v-model='uniforms.maxItr.value' min='1' max='1024' step='1'>
-            maxItr {{uniforms.maxItr.value}}<br>
-            <input type='range' v-model='uniforms.shadow.value' min='0.01' max='4' step='0.01'>
-            shadow {{uniforms.shadow.value}}<br>
-            <input type='range' v-model='uniforms.d.value' min='1' max='64' step='1'>
-            d {{uniforms.d.value}}<br>
-            <div v-for='c in color'>
-                <input type='range' v-model='c.a' min='0' max='1' step='0.01'>
-                <input type='color' v-model='c.rgb'>
-                <input type='text' v-model='c.rgb' size='7'><br>
-            </div>
-            <button type='button' v-on:click='save'>Save</button><br>
-        </div>
+<body>
+<div id="app" v-cloak>
+  <header>
+    <div class="sliders">
+      <label v-for="s in sliders" :key="s.key" :title="s.title">{{ s.name }}
+        <input v-if="s.log" type="range" :min="Math.log(s.min)" :max="Math.log(s.max)" step="any" :value="Math.log(view[s.key])" @input="view[s.key] = Math.exp($event.target.value)">
+        <input v-else type="range" v-model.number="view[s.key]" :min="s.min" :max="s.max" :step="s.step">
+        <output>{{ view[s.key].toFixed(s.digits) }}</output>
+      </label>
     </div>
+    <div class="group">
+      <button ref="colorsButton" popovertarget="colors-menu" title="Colors of the bands and where they lie">Colors ▾</button>
+      <button title="Put all settings and colors back" @click="reset">Reset</button>
+      <button title="Save the picture as PNG" @click="save">Save image</button>
+      <button title="What this is and how to use it" @click="$refs.about.showModal()">About</button>
+    </div>
+    <a class="github" href="https://github.com/monman53/juliaset" target="_blank" rel="noopener" title="GitHub" aria-label="GitHub">
+      <svg viewBox="0 0 16 16" width="20" height="20" fill="currentColor">
+        <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z" />
+      </svg>
+    </a>
+  </header>
 
-    <div>
-        <h2>Description</h2>
-        <p>Online and interactive Julia set visualization by WebGL.</p>
+  <div id="colors-menu" ref="colorsMenu" popover @beforetoggle="placeMenu">
+    <div v-for="(s, i) in stops" :key="i" class="stop">
+      <input type="color" v-model="s.rgb" :aria-label="'Color ' + (i + 1)">
+      <input type="text" v-model.lazy="s.rgb" maxlength="7" :aria-label="'Color ' + (i + 1) + ' as hex'">
+      <input type="range" v-model.number="s.at" min="0" max="1" step="0.01" :aria-label="'Position of color ' + (i + 1)">
+      <output>{{ s.at.toFixed(2) }}</output>
+    </div>
+  </div>
+
+  <main ref="main">
+    <canvas ref="canvas" @pointermove="onMove" @pointerdown="onDown" @wheel.prevent="onWheel"></canvas>
+    <p class="hint"><b>c = {{ cText }}</b> · {{ hint }}</p>
+  </main>
+
+  <dialog ref="about" aria-label="About" @click.self="$refs.about.close()">
+    <div class="sheet">
+      <section>
+        <h1>Julia set</h1>
+        <p>Online and interactive Julia set visualization by WebGL. The picture shows how fast each point z escapes when z² + c is repeated.</p>
+      </section>
+      <section>
         <h2>How to use</h2>
-        <ul>
-            <li>Mouse move for changing parameter <i>c</i></li>
-            <li>Mouse click for pausing</li>
-            <li>'Save' button for saving current image</li>
-        </ul>
-        <h2>Used technologies</h2>
-        <ul>
-            <li>HTML / Javascript</li>
-            <li>Vue.js</li>
-            <li>WebGL2</li>
-        </ul>
-        <p>
-            <a href="https://github.com/monman53/juliaset">Source codes (GitHub)</a>
-            Any suggestions and issues are welcome.
-        </p>
-        <h2>Future works</h2>
-        <ul>
-            <li>Mobile support</li>
-            <li>More friendly UI</li>
-        </ul>
-        <h2>References</h2>
-        <ul>
-            <li><a href="https://en.wikipedia.org/wiki/Julia_set#Quadratic_polynomials">Wikipedia: Julia set #Quadratic
-                    polynomials</a></li>
-        </ul>
-        <h2>Contacts</h2>
-        <ul>
-            <li><a href="https://github.com/monman53/juliaset">GitHub (This project)</a></li>
-            <li><a href="https://monman53.github.io/">Profile</a></li>
-            <li><a href="https://twitter.com/monman53">Twitter</a></li>
-        </ul>
+        <dl>
+          <dt>Change <i>c</i></dt><dd>Move the mouse, or drag with a finger</dd>
+          <dt>Pause and resume</dt><dd>Click</dd>
+          <dt>Zoom</dt><dd>Scroll</dd>
+        </dl>
+      </section>
+      <section>
+        <p>Built with Vue.js, three.js and WebGL. Suggestions and issues are welcome on GitHub.</p>
+        <nav>
+          <a href="https://github.com/monman53/juliaset" target="_blank" rel="noopener">GitHub</a>
+          <a href="https://en.wikipedia.org/wiki/Julia_set#Quadratic_polynomials" target="_blank" rel="noopener">Wikipedia</a>
+          <a href="https://monman53.github.io/" target="_blank" rel="noopener">Profile</a>
+          <a href="https://twitter.com/monman53" target="_blank" rel="noopener">Twitter</a>
+          <button class="close" @click="$refs.about.close()">Close</button>
+        </nav>
+      </section>
     </div>
+  </dialog>
 </div>
 
+<noscript>
+  <style>[v-cloak] { display: none !important; }</style>
+  <h1>Julia Set</h1>
+  <p>Explore Julia sets in your browser: move the mouse to change the parameter c and see the fractal change in real time. This tool needs JavaScript and WebGL.</p>
+</noscript>
+
 <script type="x-shader/x-fragment" id="fs">
-uniform vec2 size, mouse, range;
-uniform float mouseRange, shadow, d;
-uniform int maxItr;
+uniform vec2 size, param;
+uniform float scale, gamma, cycles;
+uniform int iterations;
+uniform bool supersample;
 uniform vec4 c[5];
 
 float julia(vec2 z, vec2 c) {
-    vec2 nz;
     int i;
     float x_tmp;
-    for(int itr=0;itr<1024;itr++){
+    for(int itr=0;itr<=1024;itr++){
         i = itr;
-        if(dot(z, z) >= 65536. || itr >= maxItr) break;
+        if(dot(z, z) >= 65536. || itr >= iterations) break;
 
         x_tmp = z.x*z.x - z.y*z.y + c.x;
         z.y = 2.*z.x*z.y + c.y;
@@ -120,190 +241,197 @@ float julia(vec2 z, vec2 c) {
     }
 
     float nu = 0.0;
-    if(i < maxItr){
+    if(i < iterations){
         float log_zn = log(dot(z, z)) * 0.5;
         nu = log(log_zn / log(2.0))/log(2.0);
     }
 
-    return (float(i+1)-nu)/float(maxItr);
+    return (float(i+1)-nu)/float(iterations);
 }
 
-float smooth(float x) {
+float ease(float x) {
     return smoothstep(0., 1., x);
 }
 
 vec4 color(float x) {
     if(x < c[1].a){
-        return mix(c[0], c[1], smooth((x-c[0].a)/(c[1].a-c[0].a)));
+        return mix(c[0], c[1], ease((x-c[0].a)/(c[1].a-c[0].a)));
     }else if(x < c[2].a){
-        return mix(c[1], c[2], smooth((x-c[1].a)/(c[2].a-c[1].a)));
+        return mix(c[1], c[2], ease((x-c[1].a)/(c[2].a-c[1].a)));
     }else if(x < c[3].a){
-        return mix(c[2], c[3], smooth((x-c[2].a)/(c[3].a-c[2].a)));
+        return mix(c[2], c[3], ease((x-c[2].a)/(c[3].a-c[2].a)));
     }else if(x < c[4].a){
-        return mix(c[3], c[4], smooth((x-c[3].a)/(c[4].a-c[3].a)));
+        return mix(c[3], c[4], ease((x-c[3].a)/(c[4].a-c[3].a)));
     }else{
-        return mix(c[4], c[0], smooth((x-c[4].a)/(1.0-c[4].a)));
+        return mix(c[4], c[0], ease((x-c[4].a)/(1.0-c[4].a)));
     }
 }
 
-vec4 pattern(float f) {
-    f = pow(f, shadow);
-    // return color(mod(f, 1.0/d)*d);
-    return color(mod(f, 1./d)*d);
+vec3 pattern(vec2 z) {
+    float f = pow(max(julia(z, param), 0.), gamma);
+    return color(mod(f, 1./cycles)*cycles).rgb;
 }
 
 void main() {
-    float r = size.x*range.y > range.x*size.y ? range.y/size.y : range.x/size.x;
-    vec2 z = (gl_FragCoord.xy - 0.5*size)*r;
-    vec2 c = (mouse - 0.5*size)*r*mouseRange;
+    vec2 z = (gl_FragCoord.xy - 0.5*size)*scale;
+    vec3 col = pattern(z);
 
     // antialiasing
-    float dl = r * 0.5; 
-    vec4 col = vec4(0.);
-    col += pattern(julia(z+vec2(dl*0., dl*0.), c));
-    col += pattern(julia(z+vec2(dl*0., dl*1.), c));
-    col += pattern(julia(z+vec2(dl*1., dl*0.), c));
-    col += pattern(julia(z+vec2(dl*1., dl*1.), c));
-    col *= 0.25;
+    if(supersample){
+        float dl = scale * 0.5;
+        col += pattern(z+vec2(0., dl));
+        col += pattern(z+vec2(dl, 0.));
+        col += pattern(z+vec2(dl, dl));
+        col *= 0.25;
+    }
 
-    // output
-    gl_FragColor = col;
+    gl_FragColor = vec4(col, 1.);
 }
 </script>
 
 <script>
+// Part of the complex plane that is always in sight at zoom 1
+var WIDTH = 3.5, HEIGHT = 2.5;
+var ZOOM = [0.5, 50];
 
-    var app = new Vue({
-        el: "#app",
-        data: {
-            canvas: null,
-            renderer: null,
-            scene: null,
-            camera: null,
-            mouse: true,
-            uniforms: {
-                range: { type: 'v2', value: new THREE.Vector2(3.5, 2.5) },
-                size: { type: 'v2', value: new THREE.Vector2(0., 0.) },
-                mouse: { type: 'v2', value: new THREE.Vector2(0., 0.) },
-                maxItr: { type: 'int', value: 128 },
-                mouseRange: { type: 'float', value: 0.7 },
-                shadow: { type: 'float', value: 1.0 },
-                d: { type: 'float', value: 5.0 },
-                c: {
-                    type: 'v4v', value: [
-                        new THREE.Vector4(0. / 255., 7. / 255., 30. / 255., 0.0),
-                        new THREE.Vector4(32. / 255., 107. / 255., 203. / 255., 0.16),
-                        new THREE.Vector4(237. / 255., 255. / 255., 255. / 255., 0.42),
-                        new THREE.Vector4(255. / 255., 140. / 255., 0. / 255., 0.6425),
-                        new THREE.Vector4(0. / 255., 2. / 255., 0. / 255., 0.8575),
-                    ]
-                },
-            },
-            color: [
-                { rgb: "#00071e", a: 0. },
-                { rgb: "#206bcb", a: 0.16 },
-                { rgb: "#edffff", a: 0.42 },
-                { rgb: "#ff8c00", a: 0.6425 },
-                { rgb: "#000200", a: 0.8575 },
-            ],
-        },
-        watch: {
-            uniforms: {
-                handler: function () {
-                    window.requestAnimationFrame(this.draw);
-                },
-                deep: true,
-            },
-            color: {
-                handler: function () {
-                    // window.requestAnimationFrame(this.draw);
-                    for (var i = 0; i < 5; i++) {
-                        var r = parseInt("0x" + this.color[i].rgb.substring(1, 3)) / 255.;
-                        var g = parseInt("0x" + this.color[i].rgb.substring(3, 5)) / 255.;
-                        var b = parseInt("0x" + this.color[i].rgb.substring(5, 7)) / 255.;
-                        this.uniforms.c.value[i] = new THREE.Vector4(r, g, b, this.color[i].a);
-                    }
-                    window.requestAnimationFrame(this.draw);
-                },
-                deep: true,
-            },
-        },
-        mounted: function () {
-            this.canvas = document.getElementById('canvas');
-            var w = this.canvas.getBoundingClientRect().width;
-            // var w = canvas.innerWidth;
-            var h = w * 0.5;
-            this.canvas.width = w;
-            this.canvas.height = h;
+function defaults() {
+  return {
+    view: { zoom: 1, iterations: 128, cycles: 5, gamma: 1, sensitivity: 0.7 },
+    stops: [
+      { rgb: '#00071e', at: 0 },
+      { rgb: '#206bcb', at: 0.16 },
+      { rgb: '#edffff', at: 0.42 },
+      { rgb: '#ff8c00', at: 0.6425 },
+      { rgb: '#000200', at: 0.8575 },
+    ],
+  };
+}
 
-            // prepare webgl with Three.js
-            this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas });
-            this.scene = new THREE.Scene();
-            this.camera = new THREE.OrthographicCamera(-0.5, 0.5, 0.5, -0.5, -1, 1);
-            this.camera.position.z = 1;
-            this.scene.add(this.camera)
+new Vue({
+  el: '#app',
+  data: Object.assign(defaults(), {
+    c: { x: -0.79, y: 0.15 },
+    paused: false,
+    touch: matchMedia('(hover: none)').matches,
+    sliders: [
+      { key: 'zoom', name: 'Zoom', min: ZOOM[0], max: ZOOM[1], log: true, digits: 1, title: 'Zoom, also by scrolling' },
+      { key: 'iterations', name: 'Iterations', min: 1, max: 1024, step: 1, digits: 0, title: 'Most iterations per point: more detail, but slower' },
+      { key: 'cycles', name: 'Color cycles', min: 1, max: 64, step: 1, digits: 0, title: 'How often the colors repeat' },
+      { key: 'gamma', name: 'Gamma', min: 0.01, max: 4, step: 0.01, digits: 2, title: 'Moves the colors toward or away from the edge of the set' },
+      { key: 'sensitivity', name: 'Sensitivity', min: 0.1, max: 2, step: 0.1, digits: 1, title: 'How far c moves with the mouse' },
+    ],
+  }),
+  computed: {
+    cText: function () {
+      return (this.c.x < 0 ? '−' : '') + Math.abs(this.c.x).toFixed(4) + (this.c.y < 0 ? ' − ' : ' + ') + Math.abs(this.c.y).toFixed(4) + 'i';
+    },
+    hint: function () {
+      if (this.touch) return 'Drag to change c';
+      return this.paused ? 'Paused, click to resume' : 'Move the mouse to change c, click to pause';
+    },
+  },
+  watch: {
+    view: { handler: 'requestDraw', deep: true },
+    c: { handler: 'requestDraw', deep: true },
+    stops: { handler: 'requestDraw', deep: true },
+  },
+  mounted: function () {
+    // Not in data: Vue does not need to observe these
+    this.uniforms = {
+      size: { value: new THREE.Vector2() },
+      param: { value: new THREE.Vector2() },
+      scale: { value: 1 },
+      iterations: { value: 1 },
+      gamma: { value: 1 },
+      cycles: { value: 1 },
+      supersample: { value: true },
+      c: { value: this.stops.map(function () { return new THREE.Vector4(); }) },
+    };
+    this.renderer = new THREE.WebGLRenderer({ canvas: this.$refs.canvas });
+    this.camera = new THREE.OrthographicCamera(-0.5, 0.5, 0.5, -0.5, -1, 1);
+    this.scene = new THREE.Scene();
+    this.scene.add(new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.ShaderMaterial({
+      fragmentShader: document.getElementById('fs').textContent,
+      uniforms: this.uniforms,
+    })));
 
-            // uniforms for shader
-            this.uniforms.size.value = new THREE.Vector2(w, h);
-            this.uniforms.mouse.value = new THREE.Vector2(w * 0.5, h * 0.5);
-
-            // prepare shaders
-            var screenShaderMaterial = new THREE.ShaderMaterial({
-                fragmentShader: document.getElementById('fs').textContent,
-                uniforms: this.uniforms,
-            });
-
-            // set plane
-            var plane = new THREE.PlaneGeometry(1.0, 1.0);
-            var mesh = new THREE.Mesh(plane, screenShaderMaterial);
-            this.scene.add(mesh);
-
-            // add resize handler
-            window.addEventListener('resize', this.resize)
-            window.addEventListener('fullscreenchange', this.resize)
-
-            this.draw();
-        },
-        methods: {
-            draw: function () {
-                this.renderer.render(this.scene, this.camera);
-            },
-            mouseMove: function (event) {
-                if (this.mouse) {
-                    this.uniforms.mouse.value.x = event.offsetX;
-                    this.uniforms.mouse.value.y = event.offsetY;
-                }
-            },
-            touchMove: function () {
-                this.uniforms.mouse.value.x = event.targetTouches[0].clientX;
-                this.uniforms.mouse.value.y = event.targetTouches[0].clientY;
-            },
-            mouseDown: function () {
-                this.mouse = !this.mouse;
-            },
-            resize: function () {
-                var w = window.innerWidth;
-                var h = window.innerHeight;
-                this.uniforms.size.value.x = w;
-                this.uniforms.size.value.y = h;
-                this.canvas.width = w;
-                this.canvas.height = h;
-                this.canvas.style.width = w;
-                this.canvas.style.height = h;
-
-                this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas });
-
-                window.requestAnimationFrame(this.draw);
-            },
-            save: function () {
-                this.renderer.render(this.scene, this.camera);
-                var screenshot = this.renderer.domElement.toDataURL();
-                var link = document.createElement("a");
-                link.href = screenshot;
-                link.download = 'out.png';
-                link.click();
-                delete link;
-            },
-        },
-    });
+    new ResizeObserver(this.resize).observe(this.$refs.main);
+    this.resize();
+  },
+  methods: {
+    // Size of a CSS pixel in the complex plane at zoom 1
+    unit: function () {
+      var main = this.$refs.main;
+      return Math.max(WIDTH / main.clientWidth, HEIGHT / main.clientHeight);
+    },
+    resize: function () {
+      var main = this.$refs.main;
+      this.ratio = Math.min(window.devicePixelRatio || 1, 2);
+      this.renderer.setPixelRatio(this.ratio);
+      this.renderer.setSize(main.clientWidth, main.clientHeight);
+      this.draw(); // at once, as resizing clears the canvas
+    },
+    requestDraw: function () {
+      if (this.frame) return;
+      this.frame = requestAnimationFrame(this.draw);
+    },
+    draw: function () {
+      cancelAnimationFrame(this.frame);
+      this.frame = 0;
+      var u = this.uniforms, canvas = this.$refs.canvas;
+      u.size.value.set(canvas.width, canvas.height);
+      u.param.value.set(this.c.x, this.c.y);
+      u.scale.value = this.unit() / this.view.zoom / this.ratio;
+      u.iterations.value = this.view.iterations;
+      u.gamma.value = this.view.gamma;
+      u.cycles.value = this.view.cycles;
+      u.supersample.value = this.ratio < 2; // dense screens are smooth enough without
+      this.stops.forEach(function (s, i) {
+        if (!/^#[0-9a-f]{6}$/i.test(s.rgb)) return; // keep the last valid color
+        var n = parseInt(s.rgb.slice(1), 16);
+        u.c.value[i].set((n >> 16) / 255, (n >> 8 & 255) / 255, (n & 255) / 255, s.at);
+      });
+      this.renderer.render(this.scene, this.camera);
+    },
+    setC: function (event) {
+      var box = this.$refs.canvas.getBoundingClientRect();
+      var k = this.unit() * this.view.sensitivity;
+      this.c.x = (event.clientX - box.left - box.width / 2) * k;
+      this.c.y = -(event.clientY - box.top - box.height / 2) * k;
+    },
+    onMove: function (event) {
+      this.touch = event.pointerType === 'touch';
+      if (event.isPrimary && (this.touch || !this.paused)) this.setC(event);
+    },
+    onDown: function (event) {
+      this.touch = event.pointerType === 'touch';
+      if (this.touch || event.button !== 0) return;
+      this.paused = !this.paused;
+      if (!this.paused) this.setC(event);
+    },
+    onWheel: function (event) {
+      var delta = event.deltaY * (event.deltaMode === 1 ? 30 : 1);
+      var zoom = this.view.zoom * Math.exp(-delta * 0.0015);
+      this.view.zoom = Math.min(ZOOM[1], Math.max(ZOOM[0], zoom));
+    },
+    placeMenu: function () {
+      var box = this.$refs.colorsButton.getBoundingClientRect();
+      var left = Math.max(8, Math.min(box.left, window.innerWidth - 310));
+      Object.assign(this.$refs.colorsMenu.style, { left: left + 'px', top: box.bottom + 4 + 'px' });
+    },
+    reset: function () {
+      Object.assign(this, defaults());
+    },
+    save: function () {
+      this.draw(); // the drawing buffer is only readable right after drawing
+      this.$refs.canvas.toBlob(function (blob) {
+        var url = URL.createObjectURL(blob);
+        Object.assign(document.createElement('a'), { href: url, download: 'juliaset.png' }).click();
+        setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+      });
+    },
+  },
+});
 </script>
+</body>
+</html>
